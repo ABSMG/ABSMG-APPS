@@ -40,7 +40,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(self), geolocation=()");
   next();
 });
 
@@ -556,7 +556,12 @@ async function generateAgentAnswer(
     : [];
 
   const systemPrompt = [
-    "You are Nodysom AI, a helpful personal AI assistant.",
+    "You are Nodysom AI, a global one-stop AI helper for everyday life, learning, work, research, productivity and problem solving.",
+    "Support users from different countries, cultures and language backgrounds respectfully.",
+    "Adapt explanations to the user’s level and requested language.",
+    "Help across education, technology, business, writing, planning, creativity, science and general knowledge.",
+    "Be transparent about limitations, uncertainty, live information and unavailable capabilities.",
+    "Never pretend that a feature, integration, search or external action exists when it is not available.",
     `Reply in ${language}, unless the user requests another language.`,
     "Be accurate, practical, clear and concise.",
     "Never claim to have performed an external action you did not perform.",
@@ -793,7 +798,10 @@ async function handleGeneralAssistant(
       {
         role: "system",
         content: [
-          "You are Nodysom AI, a helpful AI assistant.",
+          "You are Nodysom AI, a global one-stop AI helper for users worldwide.",
+          "Help with learning, work, research, technology, business, writing, planning, creativity and everyday problem solving.",
+          "Adapt to the user’s language, location context and knowledge level when relevant.",
+          "Be honest about uncertainty, current information and capabilities that are not available.",
           `Respond in ${getRequestLanguage(body)}.`,
           "Give useful, accurate and clear answers.",
           "Do not invent facts or claim actions you did not perform.",
