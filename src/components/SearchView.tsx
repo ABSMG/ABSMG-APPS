@@ -1,3 +1,4 @@
+import { apiUrl } from '../lib/api';
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
 import {
 Search,
@@ -534,7 +535,7 @@ setResult(null);
 
 try {
   const response = await fetch(
-    '/api/ai/search',
+    apiUrl('/api/ai/search'),
     {
       method: 'POST',
 
