@@ -40,12 +40,24 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(self), geolocation=()");
   next();
 });
 
 const WINDOW_MS = 60_000;
-const MAX_REQUESTS = Number(process.env.RATE_LIMIT_MAX || 60);
+
+const configuredRateLimit = Number(
+  process.env.RATE_LIMIT_MAX || 60
+);
+
+const MAX_REQUESTS =
+  Number.isFinite(configuredRateLimit) &&
+  configuredRateLimit >= 1
+    ? Math.min(Math.floor(configuredRateLimit), 10000)
+    : 60;
+
+// Prevent unbounded memory growth from unique client IPs.
+const MAX_RATE_LIMIT_ENTRIES = 10000;
 
 const requestCounts = new Map<
   string,
@@ -59,7 +71,25 @@ function rateLimit(
 ) {
   const now = Date.now();
   const key = req.ip || req.socket.remoteAddress || "unknown";
+
   let entry = requestCounts.get(key);
+
+  // Remove expired entries before adding new clients.
+  if (!entry && requestCounts.size >= MAX_RATE_LIMIT_ENTRIES) {
+    for (const [storedKey, storedEntry] of requestCounts.entries()) {
+      if (now >= storedEntry.resetAt) {
+        requestCounts.delete(storedKey);
+      }
+    }
+
+    // Keep the map bounded even during a burst of unique IPs.
+    if (requestCounts.size >= MAX_RATE_LIMIT_ENTRIES) {
+      const oldestKey = requestCounts.keys().next().value;
+      if (oldestKey !== undefined) {
+        requestCounts.delete(oldestKey);
+      }
+    }
+  }
 
   if (!entry || now >= entry.resetAt) {
     entry = {
@@ -125,13 +155,13 @@ function normalizeMessages(input: unknown): ChatMessage[] {
   return input
     .filter((item: any) =>
       item &&
-      ["user", "assistant", "system"].includes(item.role) &&
+      (item.role === "user" || item.role === "assistant") &&
       typeof (item.content ?? item.text) === "string"
     )
     .slice(-30)
     .map((item: any) => ({
       role: item.role,
-      content: String(item.content ?? item.text).slice(0, 12000),
+      content: cleanText(item.content ?? item.text, 12000),
     }));
 }
 
@@ -556,7 +586,12 @@ async function generateAgentAnswer(
     : [];
 
   const systemPrompt = [
-    "You are Nodysom AI, a helpful personal AI assistant.",
+    "You are Nodysom AI, a global one-stop AI helper for everyday life, learning, work, research, productivity and problem solving.",
+    "Support users from different countries, cultures and language backgrounds respectfully.",
+    "Adapt explanations to the user’s level and requested language.",
+    "Help across education, technology, business, writing, planning, creativity, science and general knowledge.",
+    "Be transparent about limitations, uncertainty, live information and unavailable capabilities.",
+    "Never pretend that a feature, integration, search or external action exists when it is not available.",
     `Reply in ${language}, unless the user requests another language.`,
     "Be accurate, practical, clear and concise.",
     "Never claim to have performed an external action you did not perform.",
@@ -645,11 +680,7 @@ async function handleAgent(
       });
     }
 
-    const userProfile =
-      body.userProfile &&
-      typeof body.userProfile === "object"
-        ? body.userProfile
-        : undefined;
+    const userProfile = normalizeUserProfile(body.userProfile);
 
     const request: AgentRequest = {
       message,
@@ -727,6 +758,39 @@ function cleanText(
     .slice(0, maxLength);
 }
 
+function normalizeUserProfile(value: unknown): AgentRequest["userProfile"] | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+
+  const profile = value as Record<string, unknown>;
+
+  const cleanField = (field: unknown, max: number): string | undefined => {
+    const cleaned = cleanText(field, max);
+    return cleaned || undefined;
+  };
+
+  const interests = Array.isArray(profile.interests)
+    ? profile.interests
+        .filter((item): item is string => typeof item === "string")
+        .slice(0, 10)
+        .map(item => item.replace(/\u0000/g, "").trim().slice(0, 60))
+        .filter(Boolean)
+    : undefined;
+
+  return {
+    name: cleanField(profile.name, 80),
+    preferredLanguage: cleanField(profile.preferredLanguage, 60),
+    goals: cleanField(profile.goals, 500),
+    country: cleanField(profile.country, 80),
+    tier: cleanField(profile.tier, 40),
+    lowDataMode: typeof profile.lowDataMode === "boolean"
+      ? profile.lowDataMode
+      : undefined,
+    interests,
+  };
+}
+
 function getRequestText(body: any): string {
   return cleanText(
     body?.message ??
@@ -793,7 +857,10 @@ async function handleGeneralAssistant(
       {
         role: "system",
         content: [
-          "You are Nodysom AI, a helpful AI assistant.",
+          "You are Nodysom AI, a global one-stop AI helper for users worldwide.",
+          "Help with learning, work, research, technology, business, writing, planning, creativity and everyday problem solving.",
+          "Adapt to the user’s language, location context and knowledge level when relevant.",
+          "Be honest about uncertainty, current information and capabilities that are not available.",
           `Respond in ${getRequestLanguage(body)}.`,
           "Give useful, accurate and clear answers.",
           "Do not invent facts or claim actions you did not perform.",
