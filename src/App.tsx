@@ -37,6 +37,7 @@ import {
 
 import {
   TopHeader,
+  DesktopSidebar,
   BottomNav,
 } from './components/Navigation';
 
@@ -3663,7 +3664,7 @@ export default function App() {
         className={`w-full flex flex-col transition-all duration-300 ${
           isPhoneFrame
             ? 'max-w-[420px] h-[860px] max-h-[92vh] rounded-[44px] border-[8px] border-slate-800 shadow-2xl shadow-black overflow-hidden relative bg-slate-950'
-            : 'max-w-7xl min-h-screen relative'
+            : 'max-w-none min-h-screen relative'
         }`}
       >
 
@@ -3720,10 +3721,18 @@ export default function App() {
 
 
         {/* =================================================
-            MAIN CONTENT
+            GLOBAL APPLICATION LAYOUT
             ================================================= */}
 
-        <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <div className="flex min-h-0 flex-1">
+
+          <DesktopSidebar
+            currentTab={currentTab}
+            onSelectTab={setCurrentTab}
+            isPhoneFrame={isPhoneFrame}
+          />
+
+          <main className="min-w-0 flex-1 min-h-0 overflow-y-auto overscroll-contain">
 
           <Suspense
             fallback={
@@ -3983,7 +3992,9 @@ export default function App() {
 
           </Suspense>
 
-        </main>
+          </main>
+
+        </div>
 
 
         {/* ===================================================
