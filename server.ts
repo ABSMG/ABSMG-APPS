@@ -45,7 +45,19 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 });
 
 const WINDOW_MS = 60_000;
-const MAX_REQUESTS = Number(process.env.RATE_LIMIT_MAX || 60);
+
+const configuredRateLimit = Number(
+  process.env.RATE_LIMIT_MAX || 60
+);
+
+const MAX_REQUESTS =
+  Number.isFinite(configuredRateLimit) &&
+  configuredRateLimit >= 1
+    ? Math.min(Math.floor(configuredRateLimit), 10000)
+    : 60;
+
+// Prevent unbounded memory growth from unique client IPs.
+const MAX_RATE_LIMIT_ENTRIES = 10000;
 
 const requestCounts = new Map<
   string,
@@ -59,7 +71,25 @@ function rateLimit(
 ) {
   const now = Date.now();
   const key = req.ip || req.socket.remoteAddress || "unknown";
+
   let entry = requestCounts.get(key);
+
+  // Remove expired entries before adding new clients.
+  if (!entry && requestCounts.size >= MAX_RATE_LIMIT_ENTRIES) {
+    for (const [storedKey, storedEntry] of requestCounts.entries()) {
+      if (now >= storedEntry.resetAt) {
+        requestCounts.delete(storedKey);
+      }
+    }
+
+    // Keep the map bounded even during a burst of unique IPs.
+    if (requestCounts.size >= MAX_RATE_LIMIT_ENTRIES) {
+      const oldestKey = requestCounts.keys().next().value;
+      if (oldestKey !== undefined) {
+        requestCounts.delete(oldestKey);
+      }
+    }
+  }
 
   if (!entry || now >= entry.resetAt) {
     entry = {
