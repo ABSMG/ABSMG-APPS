@@ -680,11 +680,7 @@ async function handleAgent(
       });
     }
 
-    const userProfile =
-      body.userProfile &&
-      typeof body.userProfile === "object"
-        ? body.userProfile
-        : undefined;
+    const userProfile = normalizeUserProfile(body.userProfile);
 
     const request: AgentRequest = {
       message,
@@ -760,6 +756,39 @@ function cleanText(
     .replace(/\u0000/g, "")
     .trim()
     .slice(0, maxLength);
+}
+
+function normalizeUserProfile(value: unknown): AgentRequest["userProfile"] | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+
+  const profile = value as Record<string, unknown>;
+
+  const cleanField = (field: unknown, max: number): string | undefined => {
+    const cleaned = cleanText(field, max);
+    return cleaned || undefined;
+  };
+
+  const interests = Array.isArray(profile.interests)
+    ? profile.interests
+        .filter((item): item is string => typeof item === "string")
+        .slice(0, 10)
+        .map(item => item.replace(/\u0000/g, "").trim().slice(0, 60))
+        .filter(Boolean)
+    : undefined;
+
+  return {
+    name: cleanField(profile.name, 80),
+    preferredLanguage: cleanField(profile.preferredLanguage, 60),
+    goals: cleanField(profile.goals, 500),
+    country: cleanField(profile.country, 80),
+    tier: cleanField(profile.tier, 40),
+    lowDataMode: typeof profile.lowDataMode === "boolean"
+      ? profile.lowDataMode
+      : undefined,
+    interests,
+  };
 }
 
 function getRequestText(body: any): string {
