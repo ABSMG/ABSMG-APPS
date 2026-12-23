@@ -1,0 +1,43 @@
+name: Nodysom AI Feature Branch CI
+
+on:
+  push:
+    branches:
+      - fix/ci-duplicate-app-import
+
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: TypeScript and Production Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: TypeScript validation
+        run: npm run lint
+
+      - name: Production build
+        run: npm run build
+
+      - name: Verify build output
+        run: |
+          test -f dist/server.cjs
+          echo "Production build verified."
+          ls -lah dist/
