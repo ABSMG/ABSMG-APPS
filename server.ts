@@ -155,13 +155,13 @@ function normalizeMessages(input: unknown): ChatMessage[] {
   return input
     .filter((item: any) =>
       item &&
-      ["user", "assistant", "system"].includes(item.role) &&
+      (item.role === "user" || item.role === "assistant") &&
       typeof (item.content ?? item.text) === "string"
     )
     .slice(-30)
     .map((item: any) => ({
       role: item.role,
-      content: String(item.content ?? item.text).slice(0, 12000),
+      content: cleanText(item.content ?? item.text, 12000),
     }));
 }
 
