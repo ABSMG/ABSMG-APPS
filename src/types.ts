@@ -4,6 +4,7 @@ export type TabType =
   | 'search'
   | 'learn'
   | 'planner'
+  | 'explore'
   | 'profile';
 
 export type UserTier =

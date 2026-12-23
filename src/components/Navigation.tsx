@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Home,
+  Compass,
   Search,
   BookOpen,
   Calendar,
@@ -197,6 +198,11 @@ export function BottomNav({
       id: 'planner' as TabType,
       label: 'Planner',
       icon: Calendar,
+    },
+    {
+      id: 'explore' as TabType,
+      label: 'Explore',
+      icon: Compass,
     },
     {
       id: 'profile' as TabType,

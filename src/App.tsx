@@ -95,6 +95,13 @@ const LearnView = lazy(
     )
 );
 
+const ExploreView = lazy(
+  () =>
+    import('./components/ExploreView').then((module) => ({
+      default: module.ExploreView,
+    }))
+);
+
 const ProfileView = lazy(
   () =>
     import('./components/ProfileView').then(
@@ -3897,6 +3904,19 @@ export default function App() {
 
             )}
 
+
+            {/* =================================================
+                EXPLORE
+                ================================================= */}
+
+            {currentTab === 'explore' && (
+              <ExploreView
+                onSelectCategory={(prompt) => {
+                  setCurrentTab('home');
+                  handleSendMessage(prompt);
+                }}
+              />
+            )}
 
             {/* =================================================
                 PROFILE
