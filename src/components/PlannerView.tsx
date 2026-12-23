@@ -1,3 +1,4 @@
+import { apiUrl } from '../lib/api';
 import React, {
   useMemo,
   useState,
@@ -927,7 +928,7 @@ export const PlannerView: React.FC<
       try {
         const response =
           await fetch(
-            '/api/ai/smart-schedule',
+            apiUrl('/api/ai/smart-schedule'),
             {
               method:
                 'POST',

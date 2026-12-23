@@ -1,3 +1,4 @@
+import { apiUrl } from './lib/api';
 import React, {
   lazy,
   Suspense,
@@ -8,6 +9,7 @@ import React, {
 } from 'react';
 
 import { Storage } from './lib/storage';
+import { DEFAULT_USER } from './data/mockAndDefaults';
 
 import {
   getCurrentSession,
@@ -1202,6 +1204,17 @@ export default function App() {
             const localData =
               latestDataRef.current;
 
+            // Only anonymous guest data may be migrated into an account.
+            // A previously authenticated user's local cache must never be
+            // merged into a different account on the same device.
+            const localEmail =
+              (localData.user?.email || '').trim().toLowerCase();
+            const loginEmail =
+              (email || '').trim().toLowerCase();
+            const canMigrateGuestData =
+              localData.user?.isGuest === true &&
+              (!localEmail || !loginEmail || localEmail === loginEmail);
+
             const cloudUser =
               cloudData.user;
 
@@ -1240,9 +1253,13 @@ export default function App() {
 
             const restoredUser:
               UserProfile = {
-              ...localData.user,
-              ...(cloudUser || {}),
-            };
+                ...(canMigrateGuestData
+                  ? localData.user
+                  : DEFAULT_USER),
+                ...(cloudUser || {}),
+                email: cloudUser?.email || email,
+                isGuest: false,
+              };
 
 
             // =============================================
@@ -1250,10 +1267,12 @@ export default function App() {
             // =============================================
 
             const restoredMemories =
-              mergeById(
-                cloudMemories,
-                localData.memories
-              );
+              canMigrateGuestData
+                ? mergeById(
+                    cloudMemories,
+                    localData.memories
+                  )
+                : cloudMemories;
 
 
             // =============================================
@@ -1261,10 +1280,12 @@ export default function App() {
             // =============================================
 
             const restoredPlanner =
-              mergeById(
-                cloudPlanner,
-                localData.plannerItems
-              );
+              canMigrateGuestData
+                ? mergeById(
+                    cloudPlanner,
+                    localData.plannerItems
+                  )
+                : cloudPlanner;
 
 
             // =============================================
@@ -1272,10 +1293,12 @@ export default function App() {
             // =============================================
 
             const mergedHabits =
-              mergeById(
-                cloudHabits,
-                localData.habits
-              );
+              canMigrateGuestData
+                ? mergeById(
+                    cloudHabits,
+                    localData.habits
+                  )
+                : cloudHabits;
 
             const restoredHabits =
               normalizeHabits(
@@ -1288,10 +1311,12 @@ export default function App() {
             // =============================================
 
             const restoredChat =
-              mergeChatHistory(
-                cloudChat,
-                localData.chatHistory
-              );
+              canMigrateGuestData
+                ? mergeChatHistory(
+                    cloudChat,
+                    localData.chatHistory
+                  )
+                : cloudChat;
 
 
             // =============================================
@@ -1407,27 +1432,58 @@ export default function App() {
           const localData =
             latestDataRef.current;
 
+          const localEmail =
+            (localData.user?.email || '').trim().toLowerCase();
+          const loginEmail =
+            (email || '').trim().toLowerCase();
+          const canMigrateGuestData =
+            localData.user?.isGuest === true &&
+            (!localEmail || !loginEmail || localEmail === loginEmail);
+
           const normalizedLocalHabits =
-            normalizeHabits(
-              localData.habits
-            );
+            canMigrateGuestData
+              ? normalizeHabits(localData.habits)
+              : [];
 
           const initialCloudData = {
-            user:
-              localData.user,
+            user: {
+              ...(canMigrateGuestData
+                ? localData.user
+                : DEFAULT_USER),
+              email,
+              isGuest: false,
+            },
 
             memories:
-              localData.memories,
+              canMigrateGuestData
+                ? localData.memories
+                : [],
 
             plannerItems:
-              localData.plannerItems,
+              canMigrateGuestData
+                ? localData.plannerItems
+                : [],
 
             habits:
               normalizedLocalHabits,
 
             chatHistory:
-              localData.chatHistory,
+              canMigrateGuestData
+                ? localData.chatHistory
+                : [],
           };
+
+          // Keep the active UI/cache aligned with the newly authenticated account.
+          setUser(initialCloudData.user);
+          setMemories(initialCloudData.memories);
+          setPlannerItems(initialCloudData.plannerItems);
+          setHabits(initialCloudData.habits);
+          setChatHistory(initialCloudData.chatHistory);
+          Storage.saveUser(initialCloudData.user);
+          Storage.saveMemories(initialCloudData.memories);
+          Storage.savePlannerItems(initialCloudData.plannerItems);
+          Storage.saveHabits(initialCloudData.habits);
+          Storage.saveChatHistory(initialCloudData.chatHistory);
 
 
           void saveCloudData(
@@ -1611,10 +1667,15 @@ export default function App() {
         },
       } =
         supabase.auth.onAuthStateChange(
-          async (
-            _event,
+          (
+            event,
             session
           ) => {
+
+            // Initial session restoration is handled by loadSession() above.
+            if (event === 'INITIAL_SESSION') {
+              return;
+            }
 
             if (
               !active
@@ -1625,12 +1686,14 @@ export default function App() {
             if (
               session?.user
             ) {
-
-              await handleCloudLogin(
-                session.user.id,
-                session.user.email ||
-                  ''
-              );
+              const authenticatedUser = session.user;
+              queueMicrotask(() => {
+                if (!active) return;
+                void handleCloudLogin(
+                  authenticatedUser.id,
+                  authenticatedUser.email || ''
+                );
+              });
 
             } else {
 
@@ -1959,7 +2022,26 @@ export default function App() {
           );
         }
 
-        await signOut();
+        if (cloudUserId) {
+          await saveCloudData(
+            cloudUserId,
+            latestDataRef.current
+          );
+        }
+
+        const signOutResult = await signOut();
+        if (signOutResult?.error) {
+          throw signOutResult.error;
+        }
+
+        // Clear the signed-in account cache so another account on this
+        // device cannot inherit its profile, memories, planner or chats.
+        Storage.clearAllData();
+        setUser(DEFAULT_USER);
+        setMemories([]);
+        setPlannerItems([]);
+        setHabits([]);
+        setChatHistory(Storage.getChatHistory());
 
         setCloudUserId(
           null
@@ -1972,8 +2054,6 @@ export default function App() {
         setCloudReady(
           false
         );
-
-        // Local data intentionally remains intact.
 
       } catch (
         error
@@ -2527,7 +2607,7 @@ export default function App() {
 
         const response =
           await fetch(
-            '/api/agent',
+            apiUrl('/api/agent'),
             {
               method:
                 'POST',

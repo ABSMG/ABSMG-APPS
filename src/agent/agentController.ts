@@ -258,7 +258,10 @@ function cleanMessage(
     return "";
   }
 
-  return value.trim();
+  return value
+    .replace(/\u0000/g, "")
+    .trim()
+    .slice(0, 12000);
 }
 
 /**

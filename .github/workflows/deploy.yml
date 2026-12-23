@@ -59,39 +59,19 @@ jobs:
         run: npm install
 
       # --------------------------------------------------
-      # 5. Verify Experiential Labs API key
-      # --------------------------------------------------
-      # Secret lazima iitwe:
-      # EXPLABS_API_KEY
-      #
-      # Usiiweke key moja kwa moja kwenye code.
-      # --------------------------------------------------
-      - name: Verify Experiential Labs secret
-        env:
-          EXPLABS_API_KEY: ${{ secrets.EXPLABS_API_KEY }}
-        run: |
-          if [ -z "$EXPLABS_API_KEY" ]; then
-            echo "ERROR: EXPLABS_API_KEY is missing."
-            echo "Add EXPLABS_API_KEY under GitHub repository Secrets."
-            exit 1
-          fi
-
-          echo "EXPLABS_API_KEY is configured."
-
-      # --------------------------------------------------
-      # 6. TypeScript validation
+      # 5. TypeScript validation
       # --------------------------------------------------
       - name: TypeScript check
         run: npm run lint
 
       # --------------------------------------------------
-      # 7. Production build
+      # 6. Production build
       # --------------------------------------------------
       - name: Build Nodysom AI
         run: npm run build
 
       # --------------------------------------------------
-      # 8. Verify build output
+      # 7. Verify build output
       # --------------------------------------------------
       - name: Verify build output
         run: |
@@ -104,13 +84,12 @@ jobs:
           ls -lah dist/
 
       # --------------------------------------------------
-      # 9. Trigger Render deployment
+      # 8. Trigger Render deployment
       # --------------------------------------------------
       # Secret lazima iitwe:
       # RENDER_DEPLOY_HOOK_URL
       # --------------------------------------------------
-           # --------------------------------------------------
-      # 9. Trigger Render deployment
+      # 8. Trigger Render deployment
       # --------------------------------------------------
       # Add RENDER_DEPLOY_HOOK_URL under GitHub Actions secrets.
       # --------------------------------------------------

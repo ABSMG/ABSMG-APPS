@@ -1,3 +1,4 @@
+import { apiUrl } from '../lib/api';
 import React, {
   useState,
 } from 'react';
@@ -78,7 +79,7 @@ export const TranslatorModal: React.FC<
       try {
         const response =
           await fetch(
-            '/api/ai/translate',
+            apiUrl('/api/ai/translate'),
             {
               method: 'POST',
 
