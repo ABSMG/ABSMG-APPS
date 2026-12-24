@@ -96,11 +96,11 @@ const LearnView = lazy(
     )
 );
 
-const ExploreView = lazy(
+const ServiceCenterView = lazy(
   () =>
-    import('./components/ExploreView').then((module) => ({
-      default: module.ExploreView,
-    }))
+    import('./components/ServiceCenterView').then((module) => ({
+      default: module.ServiceCenterView,
+    })),
 );
 
 const ProfileView = lazy(
@@ -3919,8 +3919,8 @@ export default function App() {
                 ================================================= */}
 
             {currentTab === 'explore' && (
-              <ExploreView
-                onSelectCategory={(prompt) => {
+              <ServiceCenterView
+                onAskAI={(prompt) => {
                   setCurrentTab('home');
                   handleSendMessage(prompt);
                 }}
